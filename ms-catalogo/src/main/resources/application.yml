@@ -1,0 +1,72 @@
+# ms-catalogo — EC2-3. Usa EXCLUSIVAMENTE RDS Catálogo.
+# Todos los valores sensibles vienen de variables de entorno (ver .env.example).
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: ms-catalogo
+  datasource:
+    url: jdbc:mysql://${CATALOGO_DB_HOST}:${CATALOGO_DB_PORT:3306}/${CATALOGO_DB_NAME:mesatech_catalogo}?useSSL=true&requireSSL=false&serverTimezone=UTC
+    username: ${CATALOGO_DB_USER}
+    password: ${CATALOGO_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:none}   # las tablas se crean con infra/sql/rds-catalogo.sql
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
+
+  # ---------- RabbitMQ (EP2): publicador de categoria.creada ----------
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:mesatech}
+    username: ${RABBITMQ_PUBLISHER_USER}
+    password: ${RABBITMQ_PUBLISHER_PASSWORD}
+    connection-timeout: 3s
+    publisher-confirm-type: correlated   # confirmación del broker (ack/nack)
+    publisher-returns: true              # retorno si no hay ruta a la cola
+    template:
+      mandatory: true
+
+  # ---------- Kafka (EP3): productor del tópico 3 ----------
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+
+mesatech:
+  servicio: ms-catalogo
+  log-dir: ${MESATECH_LOG_DIR:./logs}
+  rabbit:
+    exchange: ${RABBITMQ_EXCHANGE:catalogo.exchange}
+    routing-key: ${RABBITMQ_ROUTING_KEY:categoria.creada}
+    confirm-timeout-seconds: 5
+  kafka:
+    topic-prioridad-nombre: ${KAFKA_TOPIC_PRIORIDAD:mesatech.prioridad.nombre-cambiado}
+    partitions: 3
+    replicas: ${KAFKA_REPLICAS:1}
+    send-timeout-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    root: INFO
+    cl.mesatech: INFO

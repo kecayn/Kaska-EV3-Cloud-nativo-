@@ -1,0 +1,9 @@
+{
+  "eventId": "e7f9a1b3-5c7d-4e9f-a1b3-5d7f9a1c3e81",
+  "tipoEvento": "PRIORIDAD_NOMBRE_CAMBIADO",
+  "fechaEvento": "2026-11-26T18:09:00Z",
+  "prioridadId": 1,
+  "codigo": "ALTA",
+  "nombreAnterior": "Alta",
+  "nombreNuevo": "Alt@ 2!"
+}

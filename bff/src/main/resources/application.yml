@@ -1,0 +1,28 @@
+# BFF — EC2-2. No accede a RDS ni a RabbitMQ/Kafka.
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: bff
+
+mesatech:
+  security:
+    issuer: ${ENTRA_ISSUER}                      # https://login.microsoftonline.com/<tenant>/v2.0
+    audiences: ${ENTRA_AUDIENCE}                 # client id de la app API (separar con coma si hay más)
+    required-scope: ${ENTRA_REQUIRED_SCOPE:MesaTech.Access}
+  routes:
+    catalogo-url: ${CATALOGO_URL}
+    solicitudes-url: ${SOLICITUDES_URL}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    org.springframework.security: INFO

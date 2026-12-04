@@ -1,0 +1,9 @@
+{
+  "eventId": "c4e6a8b0-2d4f-4a6c-8e0a-3c5e7a9b1d80",
+  "tipoEvento": "PRIORIDAD_NOMBRE_CAMBIADO",
+  "fechaEvento": "2026-11-26T18:10:00Z",
+  "prioridadId": 1,
+  "codigo": "ALTA",
+  "nombreAnterior": "Alta",
+  "nombreNuevo": "Crítica"
+}

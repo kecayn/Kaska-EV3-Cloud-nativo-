@@ -1,0 +1,20 @@
+# /etc/systemd/system/mesatech-bff.service
+# Requiere: /opt/mesatech/bff/bff.jar y /opt/mesatech/bff/.env (chmod 600, dueño ubuntu)
+# Depende de: Entra ID (JWKS) y microservicios
+[Unit]
+Description=MesaTech Cloud - bff
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/mesatech/bff
+EnvironmentFile=/opt/mesatech/bff/.env
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/mesatech/bff/bff.jar
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/opt/mesatech/logs/bff.out.log
+StandardError=append:/opt/mesatech/logs/bff.out.log
+
+[Install]
+WantedBy=multi-user.target

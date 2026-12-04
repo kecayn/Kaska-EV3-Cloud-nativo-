@@ -1,0 +1,99 @@
+# ms-solicitudes — EC2-4. Usa EXCLUSIVAMENTE RDS Solicitudes.
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: ms-solicitudes
+  datasource:
+    url: jdbc:mysql://${SOLICITUDES_DB_HOST}:${SOLICITUDES_DB_PORT:3306}/${SOLICITUDES_DB_NAME:mesatech_solicitudes}?useSSL=true&requireSSL=false&serverTimezone=UTC
+    username: ${SOLICITUDES_DB_USER}
+    password: ${SOLICITUDES_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 15
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:none}   # tablas creadas con infra/sql/rds-solicitudes.sql
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
+
+  # ---------- RabbitMQ (EP2): consumidor de categoria.creada ----------
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:mesatech}
+    username: ${RABBITMQ_CONSUMER_USER}
+    password: ${RABBITMQ_CONSUMER_PASSWORD}
+    listener:
+      simple:
+        acknowledge-mode: auto        # ack SOLO si el listener retorna (después de guardar en RDS)
+        prefetch: 10
+        default-requeue-rejected: false
+        retry:
+          enabled: true               # reintento acotado ante fallos transitorios (p.ej. RDS)
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 2
+
+  # ---------- Kafka (EP3) ----------
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:50}
+    listener:
+      ack-mode: record                # commit del offset después de procesar cada registro
+      concurrency: ${KAFKA_CONCURRENCY:3}   # 1 o 3 para la comparación de consumer lag
+
+mesatech:
+  servicio: ms-solicitudes
+  log-dir: ${MESATECH_LOG_DIR:./logs}
+  rabbit:
+    queue: ${RABBITMQ_QUEUE:solicitudes.catalogo.queue}
+  kafka:
+    partitions: 3
+    replicas: ${KAFKA_REPLICAS:1}
+    send-timeout-seconds: 10
+    topic-solicitud-creada: ${KAFKA_TOPIC_SOLICITUD_CREADA:mesatech.solicitud.creada}
+    topic-solicitud-estado: ${KAFKA_TOPIC_SOLICITUD_ESTADO:mesatech.solicitud.estado-cambiado}
+    topic-prioridad-nombre: ${KAFKA_TOPIC_PRIORIDAD:mesatech.prioridad.nombre-cambiado}
+    topic-rechazos: ${KAFKA_TOPIC_RECHAZOS:mesatech.eventos.rechazados}
+    group-atencion: ${KAFKA_GROUP_ATENCION:mesatech-solicitudes-atencion}
+    group-seguimiento: ${KAFKA_GROUP_SEGUIMIENTO:mesatech-solicitudes-seguimiento}
+    group-revision: ${KAFKA_GROUP_REVISION:mesatech-solicitudes-revision-prioridad}
+    # Concurrencia por listener (por defecto toma KAFKA_CONCURRENCY)
+    concurrency-atencion: ${KAFKA_CONCURRENCY_ATENCION:${KAFKA_CONCURRENCY:3}}
+    concurrency-seguimiento: ${KAFKA_CONCURRENCY_SEGUIMIENTO:${KAFKA_CONCURRENCY:3}}
+    concurrency-revision: ${KAFKA_CONCURRENCY_REVISION:${KAFKA_CONCURRENCY:3}}
+    # Reintento acotado para fallos transitorios (p.ej. RDS no disponible): 3 reintentos cada 2 s
+    retry-interval-ms: 2000
+    retry-max-attempts: 3
+    # Retardo artificial por evento (solo para la prueba de consumer lag). 0 = desactivado.
+    delay-procesamiento-ms: ${KAFKA_DELAY_PROCESAMIENTO_MS:0}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    root: INFO
+    cl.mesatech: INFO
+    org.apache.kafka.clients.consumer.internals.ConsumerCoordinator: INFO   # muestra asignación de particiones

@@ -1,0 +1,28 @@
+# RabbitMQ para MesaTech Cloud — EC2-5 (Ubuntu 24.04 LTS)
+# Uso:  cp .env.example .env  (editar claves)  &&  docker compose config --quiet && docker compose pull && docker compose up -d
+name: mesatech-rabbitmq
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13.7-management          # imagen OFICIAL con etiqueta explícita + interfaz de administración
+    container_name: mesatech-rabbitmq
+    hostname: mesatech-rabbit                  # hostname ESTABLE: RabbitMQ guarda los datos por nombre de nodo
+    restart: unless-stopped                    # política de reinicio
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_ADMIN_USER}      # credenciales fuera del repositorio (.env)
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: /
+    ports:
+      - "5672:5672"                            # AMQP  (SG: solo desde sg-mesatech-ms-catalogo y sg-mesatech-ms-solicitudes)
+      - "15672:15672"                          # UI de administración (SG: solo IP admin /32)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq        # volumen persistente (mensajes, vhost, colas, usuarios)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  rabbitmq-data:
+    name: mesatech-rabbitmq-data

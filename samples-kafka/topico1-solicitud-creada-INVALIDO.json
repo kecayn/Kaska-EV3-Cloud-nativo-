@@ -1,0 +1,9 @@
+{
+  "eventId": "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c61",
+  "tipoEvento": "SOLICITUD_CREADA",
+  "fechaEvento": "2026-11-26T17:59:00Z",
+  "solicitudId": 501,
+  "categoriaId": 1,
+  "prioridadCodigo": "URGENTE",
+  "estado": "CREADA"
+}

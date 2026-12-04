@@ -1,0 +1,17 @@
+# Kafka UI para MesaTech Cloud — corre en EC2-1 (React), que tiene RAM libre.
+# Se conecta a Kafka (EC2-KAFKA) por IP PRIVADA y solo escucha en 127.0.0.1:8085:
+# no se abre ningún puerto a internet; se accede por el mismo túnel SSH que React.
+name: mesatech-kafka-ui
+
+services:
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: mesatech-kafka-ui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: mesatech
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: 172.31.27.44:9092
+      DYNAMIC_CONFIG_ENABLED: "false"
+      JAVA_OPTS: "-Xms128m -Xmx320m"

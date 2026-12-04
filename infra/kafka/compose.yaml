@@ -1,0 +1,83 @@
+# Apache Kafka (modo KRaft, 1 broker) para MesaTech Cloud — EC2-6 (dedicada).
+# Uso: cp .env.example .env && docker compose config --quiet && docker compose pull && docker compose up -d
+# Los 4 tópicos se crean con EXACTAMENTE 3 particiones por el servicio kafka-init.
+name: mesatech-kafka
+
+services:
+  kafka-permisos:                       # deja el volumen con dueño uid 1000 (usuario appuser de la imagen)
+    image: busybox:1.36
+    command: ["sh", "-c", "chown -R 1000:1000 /var/lib/kafka/data"]
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    restart: "no"
+
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: mesatech-kafka
+    hostname: kafka
+    restart: unless-stopped
+    depends_on:
+      kafka-permisos:
+        condition: service_completed_successfully
+    ports:
+      - "9092:9092"                     # clientes (SG: solo desde sg-mesatech-ms-catalogo y sg-mesatech-ms-solicitudes)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      # IMPORTANTE: IP PRIVADA de EC2-6; es la dirección que Kafka entrega a los microservicios
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://${KAFKA_ADVERTISED_HOST}:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # evita tópicos creados con particiones por defecto
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  kafka-init:                           # crea los tópicos (idempotente) y termina
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        for t in mesatech.solicitud.creada mesatech.solicitud.estado-cambiado mesatech.prioridad.nombre-cambiado mesatech.eventos.rechazados; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists \
+            --topic "$$t" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe
+
+  kafka-ui:                             # opcional: docker compose --profile ui up -d  (SG 8085 solo IP admin /32)
+    image: provectuslabs/kafka-ui:v0.7.2
+    profiles: ["ui"]
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: mesatech
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+volumes:
+  kafka-data:
+    name: mesatech-kafka-data

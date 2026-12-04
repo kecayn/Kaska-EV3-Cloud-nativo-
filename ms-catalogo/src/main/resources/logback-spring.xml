@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Log normal en consola + log operativo JSONL (una línea JSON por evento) en ${LOG_DIR}/operacion.jsonl -->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <springProperty scope="context" name="LOG_DIR" source="mesatech.log-dir" defaultValue="./logs"/>
+
+    <appender name="OPERACION" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/operacion.jsonl</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/operacion.%d{yyyy-MM-dd}.jsonl</fileNamePattern>
+            <maxHistory>14</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="OPERACION" level="INFO" additivity="true">
+        <appender-ref ref="OPERACION"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

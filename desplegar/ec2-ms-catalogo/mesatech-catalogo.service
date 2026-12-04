@@ -1,0 +1,17 @@
+[Unit]
+Description=MesaTech Cloud - ms-catalogo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/mesatech/ms-catalogo
+EnvironmentFile=/opt/mesatech/ms-catalogo/.env
+ExecStart=/usr/bin/java -Xms128m -Xmx384m -jar /opt/mesatech/ms-catalogo/ms-catalogo.jar
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/opt/mesatech/logs/ms-catalogo.out.log
+StandardError=append:/opt/mesatech/logs/ms-catalogo.out.log
+
+[Install]
+WantedBy=multi-user.target
